@@ -2379,6 +2379,104 @@ server.tool(
   }
 );
 
+// Set Reaction Tool
+server.tool(
+  "set_reaction",
+  "Wire a prototype reaction (click-through, hover, etc.) from a node to a destination frame. Replaces any existing reactions on the source node with a single reaction. Use this to build navigation flows between screens.",
+  {
+    nodeId: z
+      .string()
+      .describe("The source node the user interacts with. Must be a node that supports reactions (frame, component, instance, or shape inside a prototype-enabled frame)."),
+    destinationNodeId: z
+      .string()
+      .describe("The destination frame/node the reaction navigates to"),
+    trigger: z
+      .enum([
+        "ON_CLICK",
+        "ON_HOVER",
+        "ON_PRESS",
+        "MOUSE_DOWN",
+        "MOUSE_UP",
+        "MOUSE_ENTER",
+        "MOUSE_LEAVE",
+      ])
+      .optional()
+      .describe("Interaction that fires the reaction (default: ON_CLICK)"),
+    navigation: z
+      .enum(["NAVIGATE", "CHANGE_TO", "SWAP", "OVERLAY", "SCROLL_TO"])
+      .optional()
+      .describe("What happens on trigger (default: NAVIGATE)"),
+    transition: z
+      .enum([
+        "INSTANT",
+        "DISSOLVE",
+        "SMART_ANIMATE",
+        "SLIDE_IN",
+        "SLIDE_OUT",
+        "PUSH",
+        "MOVE_IN",
+        "MOVE_OUT",
+      ])
+      .optional()
+      .describe("Transition animation (default: INSTANT)"),
+    transitionDuration: z
+      .number()
+      .nonnegative()
+      .optional()
+      .describe("Transition duration in seconds (default: 0.3 for non-instant transitions)"),
+    transitionDirection: z
+      .enum(["TOP", "BOTTOM", "LEFT", "RIGHT"])
+      .optional()
+      .describe("Required for directional transitions (SLIDE_*, PUSH, MOVE_*). Default: RIGHT"),
+    preserveScrollPosition: z
+      .boolean()
+      .optional()
+      .describe("If true, keep the scroll position on navigation (default: false)"),
+  },
+  async ({
+    nodeId,
+    destinationNodeId,
+    trigger,
+    navigation,
+    transition,
+    transitionDuration,
+    transitionDirection,
+    preserveScrollPosition,
+  }: any) => {
+    try {
+      const result = await sendCommandToFigma("set_reaction", {
+        nodeId,
+        destinationNodeId,
+        trigger,
+        navigation,
+        transition,
+        transitionDuration,
+        transitionDirection,
+        preserveScrollPosition,
+      });
+      const typedResult = result as { name: string; destinationName: string };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Set reaction on "${typedResult.name}" → "${typedResult.destinationName}" (${trigger || "ON_CLICK"} / ${navigation || "NAVIGATE"} / ${transition || "INSTANT"})`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error setting reaction: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
 // Create Connectors Tool
 server.tool(
   "set_default_connector",
@@ -2649,6 +2747,7 @@ type FigmaCommand =
   | "set_layout_sizing"
   | "set_item_spacing"
   | "get_reactions"
+  | "set_reaction"
   | "set_default_connector"
   | "create_connections"
   | "set_focus"
@@ -2785,6 +2884,31 @@ type CommandParams = {
     types: Array<string>;
   };
   get_reactions: { nodeIds: string[] };
+  set_reaction: {
+    nodeId: string;
+    destinationNodeId: string;
+    trigger?:
+      | "ON_CLICK"
+      | "ON_HOVER"
+      | "ON_PRESS"
+      | "MOUSE_DOWN"
+      | "MOUSE_UP"
+      | "MOUSE_ENTER"
+      | "MOUSE_LEAVE";
+    navigation?: "NAVIGATE" | "CHANGE_TO" | "SWAP" | "OVERLAY" | "SCROLL_TO";
+    transition?:
+      | "INSTANT"
+      | "DISSOLVE"
+      | "SMART_ANIMATE"
+      | "SLIDE_IN"
+      | "SLIDE_OUT"
+      | "PUSH"
+      | "MOVE_IN"
+      | "MOVE_OUT";
+    transitionDuration?: number;
+    transitionDirection?: "TOP" | "BOTTOM" | "LEFT" | "RIGHT";
+    preserveScrollPosition?: boolean;
+  };
   set_default_connector: {
     connectorId?: string | undefined;
   };

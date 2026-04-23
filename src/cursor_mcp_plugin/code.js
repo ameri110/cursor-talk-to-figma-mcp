@@ -228,7 +228,9 @@ async function handleCommand(command, params) {
       if (!params || !params.nodeIds || !Array.isArray(params.nodeIds)) {
         throw new Error("Missing or invalid nodeIds parameter");
       }
-      return await getReactions(params.nodeIds);  
+      return await getReactions(params.nodeIds);
+    case "set_reaction":
+      return await setReaction(params);
     case "set_default_connector":
       return await setDefaultConnector(params);
     case "create_connections":
@@ -622,6 +624,69 @@ async function getReactions(nodeIds) {
   } catch (error) {
     throw new Error(`Failed to get reactions: ${error.message}`);
   }
+}
+
+async function setReaction(params) {
+  const {
+    nodeId,
+    destinationNodeId,
+    trigger = "ON_CLICK",
+    navigation = "NAVIGATE",
+    transition = "INSTANT",
+    transitionDuration,
+    transitionDirection,
+    preserveScrollPosition = false,
+  } = params || {};
+
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!destinationNodeId) throw new Error("Missing destinationNodeId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found with ID: ${nodeId}`);
+  if (typeof node.setReactionsAsync !== "function") {
+    throw new Error(`Node does not support reactions: ${nodeId} (type: ${node.type})`);
+  }
+
+  const destination = await figma.getNodeByIdAsync(destinationNodeId);
+  if (!destination) {
+    throw new Error(`Destination node not found with ID: ${destinationNodeId}`);
+  }
+
+  const directionalTransitions = ["SLIDE_IN", "SLIDE_OUT", "PUSH", "MOVE_IN", "MOVE_OUT"];
+  let transitionObj = null;
+  if (transition !== "INSTANT") {
+    transitionObj = {
+      type: transition,
+      easing: { type: "EASE_OUT" },
+      duration: transitionDuration != null ? transitionDuration : 0.3,
+    };
+    if (directionalTransitions.indexOf(transition) !== -1) {
+      transitionObj.direction = transitionDirection || "RIGHT";
+    }
+  }
+
+  const action = {
+    type: "NODE",
+    destinationId: destinationNodeId,
+    navigation,
+    transition: transitionObj,
+    preserveScrollPosition: Boolean(preserveScrollPosition),
+  };
+
+  const reaction = {
+    actions: [action],
+    trigger: { type: trigger },
+  };
+
+  await node.setReactionsAsync([reaction]);
+
+  return {
+    id: node.id,
+    name: node.name,
+    destinationId: destinationNodeId,
+    destinationName: destination.name,
+    reaction,
+  };
 }
 
 async function readMyDesign() {
