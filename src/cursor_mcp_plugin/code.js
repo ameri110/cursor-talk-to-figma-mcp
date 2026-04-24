@@ -4,7 +4,28 @@
 // Plugin state
 const state = {
   serverPort: 3055, // Default port
+  allowExecuteCode: false, // Gate for the execute_code tool (arbitrary JS eval); off by default
 };
+
+// Load persisted settings on boot
+(async () => {
+  try {
+    const saved = await figma.clientStorage.getAsync("settings");
+    if (saved) {
+      if (saved.serverPort) state.serverPort = saved.serverPort;
+      if (saved.allowExecuteCode === true) state.allowExecuteCode = true;
+    }
+  } catch (e) {
+    console.warn("Failed to load settings:", e);
+  }
+  figma.ui.postMessage({
+    type: "settings-loaded",
+    settings: {
+      serverPort: state.serverPort,
+      allowExecuteCode: state.allowExecuteCode,
+    },
+  });
+})();
 
 
 // Helper function for progress updates
@@ -100,9 +121,13 @@ function updateSettings(settings) {
   if (settings.serverPort) {
     state.serverPort = settings.serverPort;
   }
+  if (typeof settings.allowExecuteCode === "boolean") {
+    state.allowExecuteCode = settings.allowExecuteCode;
+  }
 
   figma.clientStorage.setAsync("settings", {
     serverPort: state.serverPort,
+    allowExecuteCode: state.allowExecuteCode,
   });
 }
 
@@ -237,6 +262,8 @@ async function handleCommand(command, params) {
       return await setFocus(params);
     case "set_selections":
       return await setSelections(params);
+    case "execute_code":
+      return await executeCode(params);
     default:
       throw new Error(`Unknown command: ${command}`);
   }
@@ -4101,4 +4128,47 @@ async function setSelections(params) {
     notFoundIds: notFoundIds,
     message: `Selected ${nodes.length} nodes${notFoundIds.length > 0 ? ` (${notFoundIds.length} not found)` : ''}`
   };
+}
+
+async function executeCode(params) {
+  if (!state.allowExecuteCode) {
+    throw new Error(
+      "execute_code is disabled. Enable 'Allow execute_code' in the plugin UI Settings section to allow the connected agent to run arbitrary Figma plugin JS."
+    );
+  }
+
+  const { code } = params || {};
+  if (typeof code !== "string" || code.length === 0) {
+    throw new Error("Missing or invalid code parameter (expected non-empty JS string)");
+  }
+
+  let fn;
+  try {
+    fn = new Function(
+      "figma",
+      `return (async () => { ${code} })();`
+    );
+  } catch (e) {
+    throw new Error(`Failed to parse code: ${e.message}`);
+  }
+
+  let result;
+  try {
+    result = await fn(figma);
+  } catch (e) {
+    const message = e && e.message ? e.message : String(e);
+    const stack = e && e.stack ? `\n${e.stack}` : "";
+    throw new Error(`execute_code threw: ${message}${stack}`);
+  }
+
+  // Try to stringify so we can surface a clear error if the return value isn't JSON-safe
+  try {
+    JSON.stringify(result);
+  } catch (e) {
+    throw new Error(
+      `execute_code result is not JSON-serializable (likely a circular reference or a live Figma node). Return a plain object or the node's id/name/type instead. Underlying error: ${e.message}`
+    );
+  }
+
+  return { result: result === undefined ? null : result };
 }

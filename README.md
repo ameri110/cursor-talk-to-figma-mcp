@@ -199,6 +199,10 @@ The MCP server provides the following tools for interacting with Figma:
 
 - `join_channel` - Join a specific channel to communicate with Figma
 
+### Escape Hatch (opt-in)
+
+- `execute_code` - Run arbitrary Figma plugin JS inside the plugin context. **Disabled by default.** Enable it in the plugin UI by checking "Allow `execute_code` tool" — the setting is persisted per machine. Useful as a bulk-operations escape hatch (one call replaces dozens of discrete tool calls). The code runs as an async function body with `figma` available as a global; `return` your result as a JSON-serializable value. Security note: enabling this is equivalent to giving the connected agent a shell inside Figma — only enable when you trust the agent.
+
 ### MCP Prompts
 
 The MCP server includes several helper prompts to guide you through complex design tasks:

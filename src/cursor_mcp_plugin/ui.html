@@ -286,6 +286,21 @@
               max="65535"
             />
           </div>
+
+          <div id="settings-container" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #444;">
+            <label style="display: flex; align-items: flex-start; cursor: pointer;">
+              <input type="checkbox" id="allow-execute-code" style="margin-right: 8px; margin-top: 3px;" />
+              <span style="flex: 1;">
+                <span style="font-weight: 600;">Allow <code>execute_code</code> tool</span>
+                <br />
+                <span style="font-size: 11px; color: #999;">
+                  Lets the connected agent run arbitrary Figma plugin JS inside this plugin.
+                  Massive speedup for bulk operations, but equivalent to giving the agent a shell
+                  inside Figma. Leave off unless you trust the agent on the other end.
+                </span>
+              </span>
+            </label>
+          </div>
         </div>
 
         <div id="connection-status" class="status disconnected">
@@ -700,6 +715,22 @@
         }
       });
 
+      // Persist the execute_code toggle whenever the user flips it
+      const allowExecuteCodeCheckbox = document.getElementById("allow-execute-code");
+      if (allowExecuteCodeCheckbox) {
+        allowExecuteCodeCheckbox.addEventListener("change", (e) => {
+          parent.postMessage(
+            {
+              pluginMessage: {
+                type: "update-settings",
+                allowExecuteCode: e.target.checked,
+              },
+            },
+            "*"
+          );
+        });
+      }
+
       // Function to update progress UI
       function updateProgressUI(progressData) {
         // Show progress container if hidden
@@ -779,6 +810,15 @@
         switch (message.type) {
           case "connection-status":
             updateConnectionStatus(message.connected, message.message);
+            break;
+          case "settings-loaded":
+            if (message.settings) {
+              const execCb = document.getElementById("allow-execute-code");
+              if (execCb) execCb.checked = !!message.settings.allowExecuteCode;
+              if (message.settings.serverPort) {
+                portInput.value = message.settings.serverPort;
+              }
+            }
             break;
           case "auto-connect":
             connectButton.click();

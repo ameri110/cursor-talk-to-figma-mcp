@@ -2526,6 +2526,40 @@ server.tool(
   }
 );
 
+// Execute Code Tool — arbitrary Figma plugin JS (OPT-IN, gated by plugin UI setting)
+server.tool(
+  "execute_code",
+  "Run arbitrary Figma plugin JavaScript inside the plugin context. Disabled by default — the user must enable 'Allow execute_code' in the plugin UI first. Use this as an escape hatch for bulk operations that would otherwise require dozens of individual tool calls (creating many nodes, doing complex tree traversals, capturing IDs from freshly-created nodes and reusing them). The code runs as an async function body — it receives `figma` as a global and can use `return <value>` to produce a result. IMPORTANT: the return value must be JSON-serializable, so return plain objects/arrays, not live Figma nodes (use `{id, name, type}` instead).",
+  {
+    code: z
+      .string()
+      .min(1)
+      .describe("JavaScript code to execute. Has access to `figma` (the Plugin API global). Use `return` to produce a value. Example: `const rect = figma.createRectangle(); rect.resize(100, 50); return {id: rect.id, name: rect.name};`"),
+  },
+  async ({ code }: any) => {
+    try {
+      const result = await sendCommandToFigma("execute_code", { code });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `execute_code result:\n${JSON.stringify((result as any)?.result ?? null, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error executing code: ${error instanceof Error ? error.message : String(error)}`,
+          },
+        ],
+      };
+    }
+  }
+);
+
 // Strategy for converting Figma prototype reactions to connector lines
 server.prompt(
   "reaction_to_connector_strategy",
@@ -2652,7 +2686,8 @@ type FigmaCommand =
   | "set_default_connector"
   | "create_connections"
   | "set_focus"
-  | "set_selections";
+  | "set_selections"
+  | "execute_code";
 
 type CommandParams = {
   get_document_info: Record<string, never>;
