@@ -962,6 +962,74 @@ server.tool(
   }
 );
 
+// Apply Text Style Tool
+server.tool(
+  "apply_text_style",
+  "Apply a local TEXT style (from get_styles) to a text node. Replaces per-node font/size/weight overrides with the style link, so future edits to the style propagate to this node.",
+  {
+    nodeId: z.string().describe("The ID of the text node to restyle"),
+    styleId: z.string().describe("The ID of the TEXT style to apply (from get_styles.texts)"),
+  },
+  async ({ nodeId, styleId }: any) => {
+    try {
+      const result = await sendCommandToFigma("apply_text_style", { nodeId, styleId });
+      const typedResult = result as { name: string; style: { name: string } };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Applied text style "${typedResult.style.name}" to node "${typedResult.name}"`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error applying text style: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
+// Apply Effect Style Tool
+server.tool(
+  "apply_effect_style",
+  "Apply a local EFFECT style (from get_styles) to a node. Use this for drop shadows, inner shadows, layer blurs, background blurs defined in the design system — agents should prefer this over building ad-hoc effect arrays.",
+  {
+    nodeId: z.string().describe("The ID of the node to apply effects to"),
+    styleId: z.string().describe("The ID of the EFFECT style to apply (from get_styles.effects)"),
+  },
+  async ({ nodeId, styleId }: any) => {
+    try {
+      const result = await sendCommandToFigma("apply_effect_style", { nodeId, styleId });
+      const typedResult = result as { name: string; style: { name: string } };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Applied effect style "${typedResult.style.name}" to node "${typedResult.name}"`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error applying effect style: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
 // Get Local Components Tool
 server.tool(
   "get_local_components",
@@ -2628,6 +2696,8 @@ type FigmaCommand =
   | "delete_node"
   | "delete_multiple_nodes"
   | "get_styles"
+  | "apply_text_style"
+  | "apply_effect_style"
   | "get_local_components"
   | "create_component_instance"
   | "get_instance_overrides"
@@ -2720,6 +2790,8 @@ type CommandParams = {
     nodeIds: string[];
   };
   get_styles: Record<string, never>;
+  apply_text_style: { nodeId: string; styleId: string };
+  apply_effect_style: { nodeId: string; styleId: string };
   get_local_components: Record<string, never>;
   get_team_components: Record<string, never>;
   create_component_instance: {

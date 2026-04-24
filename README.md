@@ -186,6 +186,8 @@ The MCP server provides the following tools for interacting with Figma:
 ### Components & Styles
 
 - `get_styles` - Get information about local styles
+- `apply_text_style` - Apply a local TEXT style to a text node (by styleId from get_styles.texts)
+- `apply_effect_style` - Apply a local EFFECT style (drop shadow, blur, etc.) to a node
 - `get_local_components` - Get information about local components
 - `create_component_instance` - Create an instance of a component
 - `get_instance_overrides` - Extract override properties from a selected component instance

@@ -145,6 +145,10 @@ async function handleCommand(command, params) {
       return await deleteMultipleNodes(params);
     case "get_styles":
       return await getStyles();
+    case "apply_text_style":
+      return await applyTextStyle(params);
+    case "apply_effect_style":
+      return await applyEffectStyle(params);
     case "get_local_components":
       return await getLocalComponents(params);
     // case "get_team_components":
@@ -1128,6 +1132,61 @@ async function getStyles() {
       name: style.name,
       key: style.key,
     })),
+  };
+}
+
+async function applyTextStyle(params) {
+  const { nodeId, styleId } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!styleId) throw new Error("Missing styleId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found with ID: ${nodeId}`);
+  if (node.type !== "TEXT") {
+    throw new Error(`Node is not a text node: ${nodeId} (type: ${node.type})`);
+  }
+
+  const style = await figma.getStyleByIdAsync(styleId);
+  if (!style) throw new Error(`Style not found with ID: ${styleId}`);
+  if (style.type !== "TEXT") {
+    throw new Error(`Style is not a text style: ${styleId} (type: ${style.type})`);
+  }
+
+  await figma.loadFontAsync(style.fontName);
+  await node.setTextStyleIdAsync(styleId);
+
+  return {
+    id: node.id,
+    name: node.name,
+    textStyleId: node.textStyleId,
+    style: { id: style.id, name: style.name, key: style.key },
+  };
+}
+
+async function applyEffectStyle(params) {
+  const { nodeId, styleId } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!styleId) throw new Error("Missing styleId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found with ID: ${nodeId}`);
+  if (typeof node.setEffectStyleIdAsync !== "function") {
+    throw new Error(`Node does not support effect styles: ${nodeId} (type: ${node.type})`);
+  }
+
+  const style = await figma.getStyleByIdAsync(styleId);
+  if (!style) throw new Error(`Style not found with ID: ${styleId}`);
+  if (style.type !== "EFFECT") {
+    throw new Error(`Style is not an effect style: ${styleId} (type: ${style.type})`);
+  }
+
+  await node.setEffectStyleIdAsync(styleId);
+
+  return {
+    id: node.id,
+    name: node.name,
+    effectStyleId: node.effectStyleId,
+    style: { id: style.id, name: style.name, key: style.key },
   };
 }
 
