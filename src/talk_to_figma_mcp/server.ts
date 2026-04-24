@@ -1369,6 +1369,89 @@ server.tool(
   }
 );
 
+// Set Bound Variable Tool — generic variable binding for non-color properties
+server.tool(
+  "set_bound_variable",
+  "Bind a FLOAT/BOOLEAN/STRING variable to a node property (padding, spacing, corner radii, opacity, stroke weight, font size, line height, etc.). For COLOR bindings on fills/strokes, use set_fill_variable / set_stroke_variable instead. The variable's resolvedType must match the field (FLOAT for numeric, BOOLEAN for visible, STRING for characters).",
+  {
+    nodeId: z.string().describe("The ID of the node whose property should be bound"),
+    field: z
+      .enum([
+        // Auto-layout
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft",
+        "itemSpacing",
+        "counterAxisSpacing",
+        // Corner radii
+        "topLeftRadius",
+        "topRightRadius",
+        "bottomLeftRadius",
+        "bottomRightRadius",
+        // Sizing
+        "width",
+        "height",
+        "minWidth",
+        "maxWidth",
+        "minHeight",
+        "maxHeight",
+        // Visual
+        "opacity",
+        "visible",
+        // Stroke
+        "strokeWeight",
+        "strokeTopWeight",
+        "strokeRightWeight",
+        "strokeBottomWeight",
+        "strokeLeftWeight",
+        // Text
+        "fontSize",
+        "fontWeight",
+        "lineHeight",
+        "letterSpacing",
+        "paragraphSpacing",
+        "paragraphIndent",
+        "characters",
+      ])
+      .describe("The property on the node to bind. Numeric fields need FLOAT variables; 'visible' needs BOOLEAN; 'characters' needs STRING."),
+    variableId: z
+      .string()
+      .describe("The ID of the variable to bind (from get_local_variables)"),
+  },
+  async ({ nodeId, field, variableId }: any) => {
+    try {
+      const result = await sendCommandToFigma("set_bound_variable", {
+        nodeId,
+        field,
+        variableId,
+      });
+      const typedResult = result as {
+        name: string;
+        boundVariable: { name: string; resolvedType: string };
+      };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Bound ${field} of node "${typedResult.name}" to variable "${typedResult.boundVariable.name}" (${typedResult.boundVariable.resolvedType})`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error binding variable: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
 // Define design strategy prompt
 server.prompt(
   "design_strategy",
@@ -2635,6 +2718,7 @@ type FigmaCommand =
   | "export_node_as_image"
   | "join"
   | "set_corner_radius"
+  | "set_bound_variable"
   | "clone_node"
   | "set_text_content"
   | "scan_text_nodes"
@@ -2749,6 +2833,11 @@ type CommandParams = {
     nodeId: string;
     radius: number;
     corners?: boolean[];
+  };
+  set_bound_variable: {
+    nodeId: string;
+    field: string;
+    variableId: string;
   };
   clone_node: {
     nodeId: string;

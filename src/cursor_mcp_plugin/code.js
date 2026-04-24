@@ -155,6 +155,8 @@ async function handleCommand(command, params) {
       return await exportNodeAsImage(params);
     case "set_corner_radius":
       return await setCornerRadius(params);
+    case "set_bound_variable":
+      return await setBoundVariable(params);
     case "set_text_content":
       return await setTextContent(params);
     case "clone_node":
@@ -1428,6 +1430,42 @@ async function setCornerRadius(params) {
       "bottomRightRadius" in node ? node.bottomRightRadius : undefined,
     bottomLeftRadius:
       "bottomLeftRadius" in node ? node.bottomLeftRadius : undefined,
+  };
+}
+
+async function setBoundVariable(params) {
+  const { nodeId, field, variableId } = params || {};
+
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!field) throw new Error("Missing field parameter");
+  if (!variableId) throw new Error("Missing variableId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found with ID: ${nodeId}`);
+  if (typeof node.setBoundVariable !== "function") {
+    throw new Error(`Node does not support setBoundVariable: ${nodeId} (type: ${node.type})`);
+  }
+
+  const variable = await figma.variables.getVariableByIdAsync(variableId);
+  if (!variable) throw new Error(`Variable not found with ID: ${variableId}`);
+
+  try {
+    node.setBoundVariable(field, variable);
+  } catch (e) {
+    throw new Error(
+      `Failed to bind ${field} on node ${nodeId} to variable ${variable.name} (${variable.resolvedType}): ${e.message}`
+    );
+  }
+
+  return {
+    id: node.id,
+    name: node.name,
+    field,
+    boundVariable: {
+      id: variable.id,
+      name: variable.name,
+      resolvedType: variable.resolvedType,
+    },
   };
 }
 

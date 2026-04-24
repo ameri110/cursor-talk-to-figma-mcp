@@ -174,6 +174,7 @@ The MCP server provides the following tools for interacting with Figma:
 - `set_fill_color` - Set the fill color of a node (RGBA)
 - `set_stroke_color` - Set the stroke color and weight of a node
 - `set_corner_radius` - Set the corner radius of a node with optional per-corner control
+- `set_bound_variable` - Bind a FLOAT/BOOLEAN/STRING variable to a non-color node property (padding, item spacing, corner radii, opacity, stroke weight, font size, line height, etc.). For COLOR bindings on fills/strokes, see the Variables section
 
 ### Layout & Organization
 
