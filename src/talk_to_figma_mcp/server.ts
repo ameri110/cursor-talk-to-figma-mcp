@@ -595,6 +595,60 @@ server.tool(
   }
 );
 
+// Create Node From SVG Tool
+server.tool(
+  "create_node_from_svg",
+  "Create a Figma node from an SVG string (typically an icon). Use this for any vector glyph — back/close/gear/search icons, logos, illustrations. Figma parses the SVG into a real vector group that can be restyled like any other node (set fill, stroke, resize, etc.). Prefer this over building icons from primitive shapes.",
+  {
+    svg: z
+      .string()
+      .min(1)
+      .describe("The SVG content as a string, including the <svg>...</svg> tags"),
+    x: z.number().optional().describe("X position (default: current position from SVG)"),
+    y: z.number().optional().describe("Y position (default: current position from SVG)"),
+    name: z.string().optional().describe("Optional name for the created node (otherwise uses SVG-derived name)"),
+    parentId: z
+      .string()
+      .optional()
+      .describe("Optional parent node ID to append to (default: current page)"),
+  },
+  async ({ svg, x, y, name, parentId }: any) => {
+    try {
+      const result = await sendCommandToFigma("create_node_from_svg", {
+        svg,
+        x,
+        y,
+        name,
+        parentId,
+      });
+      const typedResult = result as {
+        id: string;
+        name: string;
+        width: number;
+        height: number;
+      };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Created node "${typedResult.name}" (${typedResult.id}) from SVG — ${typedResult.width}×${typedResult.height}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error creating node from SVG: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
 // Set Fill Color Tool
 server.tool(
   "set_fill_color",
@@ -2621,6 +2675,7 @@ type FigmaCommand =
   | "create_rectangle"
   | "create_frame"
   | "create_text"
+  | "create_node_from_svg"
   | "set_fill_color"
   | "set_stroke_color"
   | "move_node"
@@ -2685,6 +2740,13 @@ type CommandParams = {
     fontSize?: number;
     fontWeight?: number;
     fontColor?: { r: number; g: number; b: number; a?: number };
+    name?: string;
+    parentId?: string;
+  };
+  create_node_from_svg: {
+    svg: string;
+    x?: number;
+    y?: number;
     name?: string;
     parentId?: string;
   };

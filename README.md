@@ -154,6 +154,7 @@ The MCP server provides the following tools for interacting with Figma:
 - `create_rectangle` - Create a new rectangle with position, size, and optional name
 - `create_frame` - Create a new frame with position, size, and optional name
 - `create_text` - Create a new text node with customizable font properties
+- `create_node_from_svg` - Create a vector node from an SVG string (for icons, logos, illustrations)
 
 ### Modifying text content
 

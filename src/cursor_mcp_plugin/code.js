@@ -131,6 +131,8 @@ async function handleCommand(command, params) {
       return await createFrame(params);
     case "create_text":
       return await createText(params);
+    case "create_node_from_svg":
+      return await createNodeFromSvg(params);
     case "set_fill_color":
       return await setFillColor(params);
     case "set_stroke_color":
@@ -904,6 +906,47 @@ async function createText(params) {
     fontName: textNode.fontName,
     fills: textNode.fills,
     parentId: textNode.parent ? textNode.parent.id : undefined,
+  };
+}
+
+async function createNodeFromSvg(params) {
+  const { svg, x, y, name, parentId } = params || {};
+
+  if (!svg || typeof svg !== "string") {
+    throw new Error("Missing or invalid svg parameter (expected SVG string)");
+  }
+
+  let node;
+  try {
+    node = figma.createNodeFromSvg(svg);
+  } catch (e) {
+    throw new Error(`Failed to parse SVG: ${e.message}`);
+  }
+
+  if (name) node.name = name;
+  if (typeof x === "number") node.x = x;
+  if (typeof y === "number") node.y = y;
+
+  if (parentId) {
+    const parent = await figma.getNodeByIdAsync(parentId);
+    if (!parent) throw new Error(`Parent node not found with ID: ${parentId}`);
+    if (!("appendChild" in parent)) {
+      throw new Error(`Parent does not support children: ${parentId} (type: ${parent.type})`);
+    }
+    parent.appendChild(node);
+  } else {
+    figma.currentPage.appendChild(node);
+  }
+
+  return {
+    id: node.id,
+    name: node.name,
+    type: node.type,
+    x: node.x,
+    y: node.y,
+    width: node.width,
+    height: node.height,
+    parentId: node.parent ? node.parent.id : undefined,
   };
 }
 
