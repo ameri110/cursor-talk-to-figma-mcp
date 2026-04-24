@@ -187,7 +187,10 @@ The MCP server provides the following tools for interacting with Figma:
 
 - `get_styles` - Get information about local styles
 - `get_local_components` - Get information about local components
+- `create_component` - Convert a frame/group into a main COMPONENT (atomic design building block)
 - `create_component_instance` - Create an instance of a component
+- `add_component_property` - Add an instance-swappable property (BOOLEAN / TEXT / INSTANCE_SWAP / VARIANT) to a component or component set
+- `create_component_set` - Combine two or more components into a COMPONENT_SET (variants)
 - `get_instance_overrides` - Extract override properties from a selected component instance
 - `set_instance_overrides` - Apply extracted overrides to target instances
 

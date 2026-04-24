@@ -151,6 +151,12 @@ async function handleCommand(command, params) {
     //   return await getTeamComponents();
     case "create_component_instance":
       return await createComponentInstance(params);
+    case "create_component":
+      return await createComponent(params);
+    case "add_component_property":
+      return await addComponentProperty(params);
+    case "create_component_set":
+      return await createComponentSet(params);
     case "export_node_as_image":
       return await exportNodeAsImage(params);
     case "set_corner_radius":
@@ -1267,6 +1273,132 @@ async function createComponentInstance(params) {
   } catch (error) {
     throw new Error(`Error creating component instance: ${error.message}`);
   }
+}
+
+async function createComponent(params) {
+  const { nodeId, name } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found with ID: ${nodeId}`);
+
+  let component;
+  try {
+    component = figma.createComponentFromNode(node);
+  } catch (e) {
+    throw new Error(
+      `Failed to create component from node ${nodeId} (type: ${node.type}): ${e.message}`
+    );
+  }
+
+  if (name) component.name = name;
+
+  return {
+    id: component.id,
+    name: component.name,
+    key: component.key,
+    type: component.type,
+    x: component.x,
+    y: component.y,
+    width: component.width,
+    height: component.height,
+  };
+}
+
+async function addComponentProperty(params) {
+  const {
+    componentId,
+    name,
+    type,
+    defaultValue,
+    preferredValues,
+  } = params || {};
+
+  if (!componentId) throw new Error("Missing componentId parameter");
+  if (!name) throw new Error("Missing name parameter");
+  if (!type) throw new Error("Missing type parameter");
+  if (defaultValue === undefined) throw new Error("Missing defaultValue parameter");
+
+  const node = await figma.getNodeByIdAsync(componentId);
+  if (!node) throw new Error(`Component not found with ID: ${componentId}`);
+  if (node.type !== "COMPONENT" && node.type !== "COMPONENT_SET") {
+    throw new Error(
+      `Node is not a COMPONENT or COMPONENT_SET: ${componentId} (type: ${node.type})`
+    );
+  }
+
+  const options = {};
+  if (preferredValues && Array.isArray(preferredValues)) {
+    options.preferredValues = preferredValues;
+  }
+
+  let propertyId;
+  try {
+    propertyId = node.addComponentProperty(name, type, defaultValue, options);
+  } catch (e) {
+    throw new Error(
+      `Failed to add ${type} property "${name}" on ${node.name}: ${e.message}`
+    );
+  }
+
+  return {
+    componentId: node.id,
+    componentName: node.name,
+    propertyId,
+    name,
+    type,
+    defaultValue,
+  };
+}
+
+async function createComponentSet(params) {
+  const { variantNodeIds, parentId, name } = params || {};
+
+  if (!variantNodeIds || !Array.isArray(variantNodeIds) || variantNodeIds.length < 2) {
+    throw new Error("variantNodeIds must be an array of at least 2 COMPONENT node IDs");
+  }
+
+  const variants = [];
+  for (const id of variantNodeIds) {
+    const node = await figma.getNodeByIdAsync(id);
+    if (!node) throw new Error(`Variant node not found with ID: ${id}`);
+    if (node.type !== "COMPONENT") {
+      throw new Error(
+        `Node ${id} is not a COMPONENT (type: ${node.type}). Convert it with create_component first.`
+      );
+    }
+    variants.push(node);
+  }
+
+  let parent;
+  if (parentId) {
+    parent = await figma.getNodeByIdAsync(parentId);
+    if (!parent) throw new Error(`Parent node not found with ID: ${parentId}`);
+    if (!("appendChild" in parent)) {
+      throw new Error(`Parent does not support children: ${parentId} (type: ${parent.type})`);
+    }
+  } else {
+    parent = figma.currentPage;
+  }
+
+  let componentSet;
+  try {
+    componentSet = figma.combineAsVariants(variants, parent);
+  } catch (e) {
+    throw new Error(`Failed to combine variants: ${e.message}`);
+  }
+
+  if (name) componentSet.name = name;
+
+  return {
+    id: componentSet.id,
+    name: componentSet.name,
+    key: componentSet.key,
+    type: componentSet.type,
+    width: componentSet.width,
+    height: componentSet.height,
+    variantCount: componentSet.children.length,
+  };
 }
 
 async function exportNodeAsImage(params) {

@@ -1237,6 +1237,151 @@ server.tool(
   }
 );
 
+// Create Component Tool — convert a node into a main component
+server.tool(
+  "create_component",
+  "Convert an existing frame/group/instance into a main COMPONENT. The node becomes the source of truth; callers can then instantiate it (create_component_instance), add instance-swappable properties (add_component_property), or combine several into a variant set (create_component_set).",
+  {
+    nodeId: z.string().describe("The ID of the node to convert (frame, group, or instance)"),
+    name: z.string().optional().describe("Optional new name for the component"),
+  },
+  async ({ nodeId, name }: any) => {
+    try {
+      const result = await sendCommandToFigma("create_component", { nodeId, name });
+      const typedResult = result as { id: string; name: string; key: string };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Created component "${typedResult.name}" (id: ${typedResult.id}, key: ${typedResult.key})`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error creating component: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
+// Add Component Property Tool
+server.tool(
+  "add_component_property",
+  "Add an instance-swappable property (BOOLEAN, TEXT, INSTANCE_SWAP, or VARIANT) to a component or component set. Use BOOLEAN for show/hide toggles on children, TEXT for overridable labels, INSTANCE_SWAP for children the consumer should be able to swap (icons, avatars), and VARIANT only inside a component set.",
+  {
+    componentId: z
+      .string()
+      .describe("The ID of the target COMPONENT or COMPONENT_SET"),
+    name: z
+      .string()
+      .describe("Property name shown to consumers in the properties panel (e.g., 'Label', 'Show Icon', 'Leading Icon')"),
+    type: z
+      .enum(["BOOLEAN", "TEXT", "INSTANCE_SWAP", "VARIANT"])
+      .describe("Property type. VARIANT only applies to COMPONENT_SETs."),
+    defaultValue: z
+      .union([z.string(), z.boolean()])
+      .describe("Default value: boolean for BOOLEAN, string for TEXT, component key for INSTANCE_SWAP, variant name for VARIANT"),
+    preferredValues: z
+      .array(
+        z.object({
+          type: z.enum(["COMPONENT", "LIBRARY_COMPONENT"]),
+          key: z.string(),
+        })
+      )
+      .optional()
+      .describe("For INSTANCE_SWAP only: a curated list of components/library components the consumer can pick from"),
+  },
+  async ({ componentId, name, type, defaultValue, preferredValues }: any) => {
+    try {
+      const result = await sendCommandToFigma("add_component_property", {
+        componentId,
+        name,
+        type,
+        defaultValue,
+        preferredValues,
+      });
+      const typedResult = result as {
+        componentName: string;
+        propertyId: string;
+      };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Added ${type} property "${name}" (id: ${typedResult.propertyId}) to component "${typedResult.componentName}"`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error adding component property: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
+// Create Component Set Tool — combine multiple components as variants
+server.tool(
+  "create_component_set",
+  "Combine two or more existing COMPONENT nodes into a COMPONENT_SET (variants). Each input component becomes a variant; Figma auto-creates a VARIANT property from their names (use 'Property=Value' naming, e.g., 'State=Default' / 'State=Hover'). After creating the set you can add more properties with add_component_property.",
+  {
+    variantNodeIds: z
+      .array(z.string())
+      .min(2)
+      .describe("Array of COMPONENT node IDs (at least 2) to combine into a variant set"),
+    parentId: z
+      .string()
+      .optional()
+      .describe("Optional parent node ID (default: current page)"),
+    name: z.string().optional().describe("Optional name for the resulting component set"),
+  },
+  async ({ variantNodeIds, parentId, name }: any) => {
+    try {
+      const result = await sendCommandToFigma("create_component_set", {
+        variantNodeIds,
+        parentId,
+        name,
+      });
+      const typedResult = result as {
+        id: string;
+        name: string;
+        variantCount: number;
+      };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Created component set "${typedResult.name}" (id: ${typedResult.id}) with ${typedResult.variantCount} variants`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error creating component set: ${error instanceof Error ? error.message : String(error)
+              }`,
+          },
+        ],
+      };
+    }
+  }
+);
+
 // Copy Instance Overrides Tool
 server.tool(
   "get_instance_overrides",
@@ -2630,6 +2775,9 @@ type FigmaCommand =
   | "get_styles"
   | "get_local_components"
   | "create_component_instance"
+  | "create_component"
+  | "add_component_property"
+  | "create_component_set"
   | "get_instance_overrides"
   | "set_instance_overrides"
   | "export_node_as_image"
@@ -2726,6 +2874,22 @@ type CommandParams = {
     componentKey: string;
     x: number;
     y: number;
+  };
+  create_component: {
+    nodeId: string;
+    name?: string;
+  };
+  add_component_property: {
+    componentId: string;
+    name: string;
+    type: "BOOLEAN" | "TEXT" | "INSTANCE_SWAP" | "VARIANT";
+    defaultValue: string | boolean;
+    preferredValues?: Array<{ type: "COMPONENT" | "LIBRARY_COMPONENT"; key: string }>;
+  };
+  create_component_set: {
+    variantNodeIds: string[];
+    parentId?: string;
+    name?: string;
   };
   get_instance_overrides: {
     instanceNodeId: string | null;
